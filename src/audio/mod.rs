@@ -1,3 +1,5 @@
+pub mod sfx_trigger;
+
 use bevy::prelude::*;
 
 pub struct AudioPlugin;
@@ -7,6 +9,7 @@ impl Plugin for AudioPlugin {
         app.add_observer(
             |sound: On<PlaySound>, asset_server: Res<AssetServer>, mut commands: Commands| {
                 let sfx = match sound.name.as_str() {
+                    "atmospheric_bass_hit" => "sounds/atmospheric_bass_hit.wav",
                     "jump" => "sounds/jump.wav",
                     "grapple" => "sounds/lick.wav",
                     _ => "",

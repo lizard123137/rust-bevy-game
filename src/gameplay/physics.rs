@@ -5,6 +5,10 @@ use bevy::{
 };
 
 use crate::{
+    audio::{
+        sfx_trigger::SfxTrigger,
+        PlaySound,
+    },
     GameState,
     gameplay::{
         player::{
@@ -36,7 +40,6 @@ impl Plugin for PhysicsPlugin {
                     .run_if(in_state(GameState::Game)),
                 apply_velocity
                     .run_if(in_state(GameState::Game)),
-
                 //_debug_gizmos,
             ).chain(),
         );
@@ -48,6 +51,7 @@ pub struct Rigidbody {
     pub mass: f32,
     pub size: Vec2,
 
+    pub solid: bool, // This is to reuse the collision system for entering trigger zones
     pub moveable: bool,
     pub velocity: Vec2,
     pub force: Vec2,
@@ -58,7 +62,8 @@ impl Default for Rigidbody {
         Self {
             mass: 1.0,
             size: Vec2::new(16.0, 16.0),
-
+            
+            solid: true,
             moveable: true,
             velocity: Vec2::ZERO,
             force: Vec2::ZERO,
@@ -148,10 +153,12 @@ fn apply_tongue_forces(
     }
 }
 
+// TODO refactor this function to reduce repetition between a and b
 fn check_collisions(
     grid: Res<SpatialHashGrid>,
     mut query: Query<(Entity, &mut Transform, &mut Rigidbody)>,
     mut frogs: Query<&mut Frog>,
+    mut sfx_triggers: Query<&mut SfxTrigger>,
     mut commands: Commands,
 ) {
     let moveable_entities: Vec<(Entity, Vec2, Vec2)> = query
@@ -213,33 +220,39 @@ fn check_collisions(
                         let sign = if a_ctr.x < b_ctr.x { -1.0 } else { 1.0 };
                         let push = Vec3::new(overlap_x * sign, 0.0, 0.0);
 
-                        if rb_a.moveable && !rb_b.moveable {
-                            t_a.translation += push;
-                            rb_a.velocity.x = 0.0;
-                        } else if !rb_a.moveable && rb_b.moveable {
-                            t_b.translation -= push;
-                            rb_b.velocity.x = 0.0;
-                        } else {
-                            t_a.translation += push * 0.5;
-                            t_b.translation -= push * 0.5;
-                            rb_a.velocity.x = 0.0;
-                            rb_b.velocity.x = 0.0;
+                        // Account for non-solid objects (like SFX triggers) that should not push other objects
+                        if rb_a.solid && rb_b.solid {
+                            if rb_a.moveable && !rb_b.moveable {
+                                t_a.translation += push;
+                                rb_a.velocity.x = 0.0;
+                            } else if !rb_a.moveable && rb_b.moveable {
+                                t_b.translation -= push;
+                                rb_b.velocity.x = 0.0;
+                            } else {
+                                t_a.translation += push * 0.5;
+                                t_b.translation -= push * 0.5;
+                                rb_a.velocity.x = 0.0;
+                                rb_b.velocity.x = 0.0;
+                            }
                         }
+
                     } else {
                         let sign = if a_ctr.y < b_ctr.y { -1.0 } else { 1.0 };
                         let push = Vec3::new(0.0, overlap_y * sign, 0.0);
                         
-                        if rb_a.moveable && !rb_b.moveable {
-                            t_a.translation += push;
-                            rb_a.velocity.y = 0.0
-                        } else if !rb_a.moveable && rb_b.moveable {
-                            t_b.translation -= push;
-                            rb_b.velocity.y = 0.0;
-                        } else {
-                            t_a.translation += push * 0.5;
-                            t_b.translation -= push * 0.5;
-                            rb_a.velocity.y = 0.0;
-                            rb_b.velocity.y = 0.0;
+                        if rb_a.solid && rb_b.solid {
+                            if rb_a.moveable && !rb_b.moveable {
+                                t_a.translation += push;
+                                rb_a.velocity.y = 0.0
+                            } else if !rb_a.moveable && rb_b.moveable {
+                                t_b.translation -= push;
+                                rb_b.velocity.y = 0.0;
+                            } else {
+                                t_a.translation += push * 0.5;
+                                t_b.translation -= push * 0.5;
+                                rb_a.velocity.y = 0.0;
+                                rb_b.velocity.y = 0.0;
+                            }
                         }
                     }
 
@@ -256,6 +269,29 @@ fn check_collisions(
                             if !frog.grounded {
                                 frog.grounded = true;
                                 commands.trigger(PlayerLand);
+                            }
+                        }
+                    }
+
+                    // SFX triggers
+                    // TODO maybe refactor this to not nest so many if statements... Can't think of a more readable way to do it and its fine for now...
+                    if rb_a.solid && !rb_b.solid {
+                        if let Ok(_frog) = frogs.get(ent_a) {
+                            if let Ok(mut sfx_trigger) = sfx_triggers.get_mut(ent_b) {
+                                if !sfx_trigger.triggered {
+                                    commands.trigger(PlaySound { name: sfx_trigger.sfx.clone() });
+                                    sfx_trigger.triggered = true;
+                                }
+                            }
+                        }
+                    }
+                    if rb_b.solid && !rb_a.solid {
+                        if let Ok(_frog) = frogs.get(ent_b) {
+                            if let Ok(mut sfx_trigger) = sfx_triggers.get_mut(ent_a) {
+                                if !sfx_trigger.triggered {
+                                    commands.trigger(PlaySound { name: sfx_trigger.sfx.clone() });
+                                    sfx_trigger.triggered = true;
+                                }
                             }
                         }
                     }

@@ -37,6 +37,7 @@ pub enum ObjectType {
     Item {name: String},
     Shader {name: String, size: Vec2},
     Tile {name: String, solid: bool},
+    SfxTrigger {name: String, size: Vec2},
     Player,
     Empty, // For removing blocks in editor
 }
@@ -87,6 +88,7 @@ pub fn spawn_level(
             },
             ObjectType::Player => spawners::spawn_player(&mut commands, &asset_server, obj.pos, *current_game_state == GameState::Game),
             ObjectType::Item {name} => spawners::spawn_item(&mut commands, &asset_server, &item_registry, obj.pos, name),
+            ObjectType::SfxTrigger {name, size} => spawners::spawn_sfx_trigger(&mut commands, obj.pos, *size, name),
             ObjectType::Empty => continue,
         }
     }

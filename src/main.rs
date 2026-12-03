@@ -54,6 +54,7 @@ use bevy::prelude::*;
 // TODO     Refactor physics engine into multiple files
 // TODO     Somehow order systems to run in a way that makes sense
 // TODO     Refactor code to make better usage of events
+// TODO     Refactor collision function into smaller functions to make it more readable
 
 // TODO tree generator (maybe... its a bit over the top)
 // TODO     Make trees generate randomly from files that describe their structure
