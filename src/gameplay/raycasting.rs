@@ -28,7 +28,7 @@ pub fn ray_get_collision_points_in_range(
         .filter_map(|e| { 
             let Ok((_, t, rb)) = query.get(e) else { todo!() };
 
-            if rb.moveable {
+            if rb.moveable || !rb.solid {
                 return None;
             }
 
